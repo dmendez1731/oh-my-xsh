@@ -124,7 +124,9 @@ _omx_hl_render() {
   fi
 }
 
-omx_redraw_hooks+=(_omx_hl_render)
+# Registered idempotently: this file is re-sourced by `omx color reset`, and a
+# duplicate entry would repaint the whole line twice on every keystroke.
+(( ${omx_redraw_hooks[(Ie)_omx_hl_render]} )) || omx_redraw_hooks+=(_omx_hl_render)
 
 highlight() {
   case ${1:-toggle} in

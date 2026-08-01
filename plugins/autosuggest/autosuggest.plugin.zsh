@@ -53,8 +53,9 @@ _omx_sug_render() {
 
 _omx_sug_clear() { POSTDISPLAY=''; _omx_sug_key=''; _omx_sug_text='' }
 
-omx_redraw_hooks+=(_omx_sug_render)
-omx_line_finish_hooks+=(_omx_sug_clear)
+# Idempotent, so re-sourcing this file cannot register the hooks twice.
+(( ${omx_redraw_hooks[(Ie)_omx_sug_render]} ))     || omx_redraw_hooks+=(_omx_sug_render)
+(( ${omx_line_finish_hooks[(Ie)_omx_sug_clear]} )) || omx_line_finish_hooks+=(_omx_sug_clear)
 
 # --- accepting ---------------------------------------------------------------
 
