@@ -5,3 +5,8 @@
 # someone points the cache at the framework directory.
 cache/
 zcompdump*
+
+# Local customisations, including whatever `omx color` writes. Your colours
+# are yours; they should not travel with the framework.
+custom/*.zsh
+!custom/.gitkeep

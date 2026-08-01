@@ -139,14 +139,43 @@ in-progress rebase / merge / cherry-pick / bisect.
 
 ## Colours
 
-One palette, `OMX_COLOR` in `core/15-colors.zsh`, drives the prompt, the git
-segment and the completion menu. Values are anything `%F{…}` accepts. There is
-an automatic fallback to the eight basic colours when `$terminfo[colors]` says
-the terminal cannot do 256, and an ASCII glyph fallback outside UTF-8 locales.
+```sh
+omx color
+```
 
-Syntax highlighting has its own map, `OMX_HL_STYLES`, which uses zle's
-highlight syntax (`fg=203,bold`) rather than prompt escapes. `highlight styles`
-prints the current set.
+An interactive picker: every role listed with a live swatch and sample text, a
+preview of a real prompt and command line underneath, and the 0–255 grid a
+keystroke away. Pick a number, give it a colour, watch the preview change.
+Changes apply to your live shell immediately; `s` saves them, `q` puts back
+what you started with.
+
+It covers all thirty roles — the twelve prompt colours, the seventeen syntax
+highlighting styles, and the autosuggestion.
+
+Non-interactive forms, for when you already know what you want:
+
+```sh
+omx color path 141            # one role
+omx color command fg=76,bold  # highlighting takes zle styles
+omx color preset cool         # default | warm | cool | mono
+omx color list                # every role with a swatch
+omx color grid                # the 0-255 grid
+omx color reset               # back to the defaults
+```
+
+Everything is written to `custom/colors.zsh`, which is sourced after the core
+and the plugins, so it always wins. That file is gitignored — your colours stay
+yours. Delete it, or run `omx color reset`, to go back to the defaults.
+
+There are two value types under the hood and the picker keeps them straight:
+`OMX_COLOR` holds bare colours consumed by `%F{…}`, while `OMX_HL_STYLES` and
+`OMX_SUGGEST_STYLE` hold zle style strings like `fg=203,bold`. Themes read the
+palette at render time, which is why a change lands on the very next prompt
+with no reload.
+
+There is an automatic fallback to the eight basic colours when
+`$terminfo[colors]` says the terminal cannot do 256, and an ASCII glyph
+fallback outside UTF-8 locales.
 
 ## Settings
 

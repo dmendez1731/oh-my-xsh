@@ -7,6 +7,7 @@ _omx() {
     'list:loaded plugins and their load times'
     'themes:available themes'
     'theme:switch theme for this session'
+    'color:pick your colours interactively'
     'time:where startup time went'
     'bench:measure real interactive startup'
     'reload:exec a fresh shell'
@@ -29,6 +30,27 @@ _omx() {
           local -a themes
           themes=( ${OMX_DIR}/themes/*.zsh-theme(N:t:r) )
           _describe -t themes 'theme' themes
+          ;;
+        color|colour|colors|colours)
+          if (( CURRENT == 2 )); then
+            local -a verbs roles
+            verbs=(
+              'list:show every role with a swatch'
+              'grid:print the 0-255 colour grid'
+              'presets:list the ready-made palettes'
+              'preset:apply a ready-made palette'
+              'save:write the current colours to custom/colors.zsh'
+              'reset:restore the defaults'
+            )
+            # Role names come from the live arrays, so this never goes stale.
+            roles=( ${(k)OMX_COLOR} ${(k)OMX_HL_STYLES} suggestion )
+            _describe -t verbs 'action' verbs
+            _describe -t roles 'colour role' roles
+          elif [[ $words[2] == preset ]]; then
+            _describe -t presets 'preset' '(default warm cool mono)'
+          else
+            _message 'colour: 0-255, a name, or a zle style like fg=203,bold'
+          fi
           ;;
         new) _message 'new plugin name' ;;
         bench) _message 'number of runs' ;;
