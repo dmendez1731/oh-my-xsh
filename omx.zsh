@@ -196,6 +196,13 @@ omx() {
       ;;
 
     themes)
+      # `omx themes NAME` used to list and silently ignore NAME, which reads
+      # exactly like a failed theme switch. Treat it as the switch it looks like.
+      if [[ -n $1 ]]; then
+        print -u2 "omx: 'themes' only lists — switching with 'omx theme $1'"
+        omx_theme $1
+        return
+      fi
       local t
       for t in $OMX_DIR/themes/*.zsh-theme(N:t:r); do
         [[ $t == $OMX_THEME_NAME ]] && print -P "  %B%F{green}$t%f%b (active)" || print "  $t"
@@ -205,6 +212,39 @@ omx() {
     theme)
       [[ -z $1 ]] && { print -u2 "usage: omx theme <name>"; return 1 }
       omx_theme $1
+      ;;
+
+    color|colour|colors|colours)
+      (( $+functions[omx_color_ui] )) || source $OMX_DIR/lib/color-ui.zsh
+      case ${1:-} in
+        '')            omx_color_ui ;;
+        list)          _omx_color_list; _omx_color_preview ;;
+        grid|swatch)   _omx_color_grid ;;
+        presets)       _omx_color_presets ;;
+        preset)
+          [[ -z $2 ]] && { _omx_color_presets; return 1 }
+          _omx_color_preset $2 && _omx_color_save ;;
+        save)          _omx_color_save ;;
+        reset)         _omx_color_reset ;;
+        *)
+          if [[ -z $2 ]]; then
+            print -u2 "usage: omx color [list|grid|presets|preset <name>|save|reset]
+       omx color <role> <value>     e.g. omx color path 141"
+            return 1
+          fi
+          if [[ -n ${OMX_COLOR[$1]+x} ]]; then
+            OMX_COLOR[$1]=$2
+          elif [[ -n ${OMX_HL_STYLES[$1]+x} ]]; then
+            OMX_HL_STYLES[$1]=$2
+          elif [[ $1 == suggestion ]]; then
+            OMX_SUGGEST_STYLE=$2
+          else
+            print -u2 "omx: unknown colour role: $1
+       see 'omx color list' for the roles you can set"
+            return 1
+          fi
+          _omx_color_save ;;
+      esac
       ;;
 
     time|profile)
@@ -278,6 +318,7 @@ omx() {
   %Fomx list%f        loaded plugins and load times
   %Fomx themes%f      available themes
   %Fomx theme%f NAME  switch theme for this session
+  %Fomx color%f       pick your colours interactively
   %Fomx time%f        where startup time went
   %Fomx bench%f [N]   measure real interactive startup
   %Fomx reload%f      exec a fresh shell
