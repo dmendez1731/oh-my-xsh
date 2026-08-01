@@ -18,19 +18,50 @@ Interactive startup: **~35 ms**.
 ## Install
 
 ```sh
-git clone <this-repo> ~/.oh-my-xsh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/dmendez1731/oh-my-xsh/main/tools/install.sh)"
 ```
 
-Then in `~/.zshrc`:
+That clones the repo to `~/.oh-my-xsh`, backs up your existing `~/.zshrc`, and
+appends four lines to it — everything already in your `.zshrc` keeps working.
+Re-running it updates an existing install rather than complaining.
 
-```zsh
+If piping a script from the internet into a shell makes you uneasy — reasonable
+— read it first, or do the same thing by hand:
+
+```sh
+git clone https://github.com/dmendez1731/oh-my-xsh.git ~/.oh-my-xsh
+cat >> ~/.zshrc <<'EOF'
+
 export OMX_DIR="$HOME/.oh-my-xsh"
 source "$OMX_DIR/omx.zsh"
 source "$OMX_DIR/zshrc"
+EOF
 ```
 
-Requires zsh 5.9 or newer (5.8 works, minus per-consumer `region_highlight`
-tagging).
+Then `exec zsh`.
+
+Requires zsh 5.8 or newer; 5.9+ is recommended, since per-consumer
+`region_highlight` tagging needs it.
+
+### Installer options
+
+| | |
+|---|---|
+| `--unattended` | No prompts, and never touches your login shell |
+| `--no-chsh` | Install, but leave the login shell alone |
+| `--keep-zshrc` | Do not modify `~/.zshrc`; print the lines instead |
+| `OMX_DIR=~/elsewhere` | Install somewhere other than `~/.oh-my-xsh` |
+| `BRANCH=dev` | Track a different branch |
+
+### Uninstall
+
+```sh
+sh ~/.oh-my-xsh/tools/uninstall.sh
+```
+
+Removes its block from `~/.zshrc`, offers to restore the `.zshrc` you had
+before it, and deletes the framework. Your history and dirjump database live in
+`~/.cache/oh-my-xsh` and are kept unless you pass `--purge`.
 
 ## Layout
 
