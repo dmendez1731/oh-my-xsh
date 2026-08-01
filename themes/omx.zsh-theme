@@ -70,19 +70,23 @@ _omx_build_prompt() {
   local nl=''
   (( OMX_PROMPT_NEWLINE )) && nl=$'\n'
   PROMPT="${nl}"'$(_omx_context_segment)$(_omx_venv_segment)$(_omx_path_segment) $(omx_git_prompt)'$'\n'
-  # Read-only when the directory is not writable; colour by last exit status.
-  PROMPT+='%(1j.%F{'${OMX_COLOR[warn]}'}⚙%j%f .)'
-  PROMPT+='%(?.%F{'${OMX_COLOR[ok]}'}.%F{'${OMX_COLOR[error]}'})'${OMX_GLYPH[prompt]}'%f '
+  # Everything below stays single-quoted on purpose. prompt_subst expands
+  # ${OMX_COLOR[...]} on every render, so `omx color` takes effect immediately
+  # instead of needing the prompt rebuilt. %(?..) is kept literal rather than
+  # moved into a $(...) helper — a command substitution here would clobber $?
+  # and break the exit-status colouring.
+  PROMPT+='%(1j.%F{${OMX_COLOR[warn]}}⚙%j%f .)'
+  PROMPT+='%(?.%F{${OMX_COLOR[ok]}}.%F{${OMX_COLOR[error]}})${OMX_GLYPH[prompt]}%f '
 
   RPROMPT='$(_omx_duration_segment)'
   (( OMX_PROMPT_CLOCK )) &&
-    RPROMPT+=" %F{${OMX_COLOR[muted]}}%*%f"
+    RPROMPT+=' %F{${OMX_COLOR[muted]}}%*%f'
 
   # Continuation and select prompts, so they match.
-  PROMPT2="%F{${OMX_COLOR[muted]}}%_ ${OMX_GLYPH[prompt]}%f "
-  PROMPT3="%F{${OMX_COLOR[muted]}}?# %f"
-  PROMPT4="%F{${OMX_COLOR[muted]}}+%N:%i>%f "
-  SPROMPT="zsh: correct %F{${OMX_COLOR[error]}}%R%f to %F{${OMX_COLOR[ok]}}%r%f? [nyae] "
+  PROMPT2='%F{${OMX_COLOR[muted]}}%_ ${OMX_GLYPH[prompt]}%f '
+  PROMPT3='%F{${OMX_COLOR[muted]}}?# %f'
+  PROMPT4='%F{${OMX_COLOR[muted]}}+%N:%i>%f '
+  SPROMPT='zsh: correct %F{${OMX_COLOR[error]}}%R%f to %F{${OMX_COLOR[ok]}}%r%f? [nyae] '
 }
 
 _omx_build_prompt
