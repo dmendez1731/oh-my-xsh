@@ -1,0 +1,144 @@
+# Oh My Xsh
+
+A zsh framework with no third-party code in it. Every feature here — including
+the syntax highlighting and the inline autosuggestions — is written against
+zsh's own builtins and the modules that ship inside zsh itself
+(`zsh/datetime`, `zsh/parameter`, `zsh/terminfo`, `zsh/complist`, `zsh/zutil`).
+
+Nothing is vendored, nothing is cloned at install time, and there is no
+updater phoning home.
+
+```
+~/code/project  main ✚2 ⇡1                                    3.4s  14:22
+❯
+```
+
+Interactive startup: **~35 ms**.
+
+## Install
+
+```sh
+git clone <this-repo> ~/.oh-my-xsh
+```
+
+Then in `~/.zshrc`:
+
+```zsh
+export OMX_DIR="$HOME/.oh-my-xsh"
+source "$OMX_DIR/omx.zsh"
+source "$OMX_DIR/zshrc"
+```
+
+Requires zsh 5.9 or newer (5.8 works, minus per-consumer `region_highlight`
+tagging).
+
+## Layout
+
+| Path | What lives there |
+|---|---|
+| `omx.zsh` | The loader and the `omx` command |
+| `zshrc` | Your configuration — which plugins, which theme |
+| `core/` | Always-on settings, sourced in filename order |
+| `lib/` | Shared machinery plugins and themes build on |
+| `plugins/` | Opt-in features |
+| `themes/` | Prompts |
+| `functions/` | Autoloaded functions, one per file |
+| `completions/` | Custom `_completions` |
+| `custom/` | Anything you drop here is sourced last |
+
+## The `omx` command
+
+| Command | |
+|---|---|
+| `omx list` | Loaded plugins and what each cost to load |
+| `omx themes` | Available themes |
+| `omx theme NAME` | Switch theme for this session |
+| `omx time` | Where startup time went |
+| `omx bench [N]` | Measure real interactive startup |
+| `omx reload` | Exec a fresh shell |
+| `omx edit` | Edit your config |
+| `omx new NAME` | Scaffold a plugin |
+| `omx doctor` | Health check, including `compaudit` |
+
+## Writing a plugin
+
+`omx new mine` creates `plugins/mine/mine.plugin.zsh`. Add `mine` to
+`omx_plugins` in `zshrc`. A plugin directory's `functions/` and `completions/`
+subdirectories are added to `$fpath` automatically.
+
+Slow things do not belong at startup. Two escape hatches:
+
+```zsh
+omx_defer 'source /some/slow/thing.sh'      # runs after the first prompt
+omx_lazy kubectl 'source <(kubectl completion zsh)'   # runs on first use
+```
+
+## Plugins
+
+- **autosuggest** — inline suggestion from history, in grey. A single
+  `zle-line-pre-redraw` hook rather than thirty wrapped widgets; matches come
+  from zsh's `$history` array with `${(b)…}` escaping the pattern.
+  → accepts, alt-→ accepts a word, alt-enter runs it.
+- **highlight** — syntax highlighting. `${(z)…}` tokenizes, tokens are mapped
+  back to buffer offsets, and command words are resolved against
+  `$commands`/`$functions`/`$builtins`/`$aliases`/`$reswords`, so nothing forks.
+  Unknown commands go red; strings, options, operators, globs, variables and
+  existing paths each get their own colour; unbalanced quotes light up the line.
+- **dirjump** — `j <pattern>` jumps by frecency (frequency × recency), with the
+  database maintained by a `chpwd` hook. Also `j -l`, `jrm`, `jclean`.
+- **git** — ~50 aliases, plus `groot`, `gmain`, `gsm`, `gdm`, `gac`, `gundo`,
+  `gbr`, `gprune`.
+- **aliases** — listing/navigation/safety aliases, global aliases (`G` `L` `H`
+  `J`), suffix aliases so `foo.json` opens your editor.
+- **macos** — Finder, clipboard and brew helpers; `cdf`, `ql`, `cpwd`.
+- **sudo** — Esc Esc toggles `sudo` on the current line.
+- **title** — terminal title follows your directory and running command.
+
+## Themes
+
+`omx` (two-line, the default), `minimal`, `classic`.
+
+The git segment is shared: any theme can call `omx_git_prompt` and get the
+async status for free. `lib/git-info.zsh` runs one
+`git status --porcelain=v2` in a process substitution, watches the read end
+with `zle -F`, and fires `reset-prompt` when the answer lands — so the prompt
+never waits on a slow repository. It reports branch or detached SHA,
+ahead/behind, staged, unstaged, untracked, conflicts, stashes, and any
+in-progress rebase / merge / cherry-pick / bisect.
+
+## Colours
+
+One palette, `OMX_COLOR` in `core/15-colors.zsh`, drives the prompt, the git
+segment and the completion menu. Values are anything `%F{…}` accepts. There is
+an automatic fallback to the eight basic colours when `$terminfo[colors]` says
+the terminal cannot do 256, and an ASCII glyph fallback outside UTF-8 locales.
+
+Syntax highlighting has its own map, `OMX_HL_STYLES`, which uses zle's
+highlight syntax (`fg=203,bold`) rather than prompt escapes. `highlight styles`
+prints the current set.
+
+## Settings
+
+Set these before `omx_init` runs:
+
+| Variable | Default | |
+|---|---|---|
+| `OMX_THEME` | `omx` | Prompt |
+| `OMX_VI` | `0` | vi keybindings instead of emacs |
+| `OMX_ASCII` | auto | Plain-text glyphs |
+| `OMX_NERD_FONT` | `0` | Use the  branch icon (needs a patched font) |
+| `OMX_GIT_ASYNC` | `1` | Collect git status off the prompt's critical path |
+| `OMX_GIT_UNTRACKED` | `normal` | `no` is much faster in huge repositories |
+| `OMX_PROMPT_DURATION_MIN` | `2` | Seconds before a command's duration is shown |
+| `OMX_SUGGEST_STYLE` | `fg=242` | Colour of the inline suggestion |
+
+## Notes
+
+- History lives in `$OMX_CACHE_DIR/history` (outside this repository), 100k
+  entries, shared between shells, deduplicated, with junk commands dropped by a
+  `zshaddhistory` hook.
+- `compinit` uses a cached, byte-compiled dump that is rebuilt at most once a
+  day. `omx doctor` runs `compaudit` for you.
+- `no_clobber` is on: `>` will not overwrite an existing file. Use `>|`.
+- `up <name>` walks *ancestors* only, so it will not match the directory you
+  are already standing in.

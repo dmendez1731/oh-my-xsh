@@ -1,0 +1,14 @@
+# ff <pattern> [dir] — find files whose name matches, using zsh's own globbing.
+# Skips .git and node_modules, sorts newest first.
+emulate -L zsh
+setopt local_options extended_glob glob_dots null_glob
+
+(( $# )) || { print -u2 'usage: ff <pattern> [dir]'; return 1 }
+
+local pattern=$1 root=${2:-.}
+local -a matches
+matches=( ${root}/**/*${~pattern}*(#qN.om) )
+matches=( ${matches:#*/(.git|node_modules|.venv|__pycache__|dist|build)/*} )
+
+(( $#matches )) || { print -u2 "ff: nothing matching '$pattern'"; return 1 }
+print -l -- $matches

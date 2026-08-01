@@ -1,0 +1,40 @@
+#compdef omx
+# Completion for the omx command.
+
+_omx() {
+  local -a subcommands
+  subcommands=(
+    'list:loaded plugins and their load times'
+    'themes:available themes'
+    'theme:switch theme for this session'
+    'time:where startup time went'
+    'bench:measure real interactive startup'
+    'reload:exec a fresh shell'
+    'edit:edit your omx config'
+    'new:scaffold a new plugin'
+    'doctor:health check'
+    'version:print the version'
+    'help:show usage'
+  )
+
+  _arguments -C \
+    '1:command:->cmd' \
+    '*::arg:->args'
+
+  case $state in
+    cmd) _describe -t commands 'omx command' subcommands ;;
+    args)
+      case $words[1] in
+        theme)
+          local -a themes
+          themes=( ${OMX_DIR}/themes/*.zsh-theme(N:t:r) )
+          _describe -t themes 'theme' themes
+          ;;
+        new) _message 'new plugin name' ;;
+        bench) _message 'number of runs' ;;
+      esac
+      ;;
+  esac
+}
+
+_omx "$@"

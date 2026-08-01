@@ -1,0 +1,7 @@
+# Compiled zsh bytecode
+*.zwc
+
+# Runtime state lives in $OMX_CACHE_DIR, but ignore it here too in case
+# someone points the cache at the framework directory.
+cache/
+zcompdump*

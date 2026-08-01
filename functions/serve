@@ -1,0 +1,6 @@
+# serve [port] [dir] — static HTTP server for the current directory.
+emulate -L zsh
+local port=${1:-8000} dir=${2:-.}
+(( $+commands[python3] )) || { print -u2 'serve: python3 not found'; return 1 }
+print -P "%F{blue}serving%f ${dir:A} on http://localhost:$port  (ctrl-c to stop)"
+python3 -m http.server $port --directory $dir

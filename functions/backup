@@ -1,0 +1,14 @@
+# backup <file>... — copy each file next to itself with a timestamp suffix.
+emulate -L zsh
+zmodload zsh/datetime
+
+(( $# )) || { print -u2 'usage: backup <file>...'; return 1 }
+
+local stamp f dest
+strftime -s stamp '%Y%m%d-%H%M%S' $EPOCHSECONDS
+
+for f in "$@"; do
+  [[ -e $f ]] || { print -u2 "backup: no such file: $f"; continue }
+  dest="${f%/}.${stamp}.bak"
+  command cp -a -- "$f" "$dest" && print "→ $dest"
+done

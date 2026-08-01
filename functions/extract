@@ -1,0 +1,33 @@
+# extract <archive>... — unpack anything, without remembering tar flags.
+emulate -L zsh
+setopt local_options
+
+(( $# )) || { print -u2 'usage: extract <archive>...'; return 1 }
+
+local file
+for file in "$@"; do
+  if [[ ! -r $file ]]; then
+    print -u2 "extract: cannot read $file"
+    continue
+  fi
+  print -P "%F{blue}extracting%f $file"
+  # No `--` here: BSD tar treats it as the archive name rather than an
+  # end-of-options marker.
+  case ${file:l} in
+    *.tar.bz2|*.tbz|*.tbz2) tar -xjf "$file" ;;
+    *.tar.gz|*.tgz)         tar -xzf "$file" ;;
+    *.tar.xz|*.txz)         tar -xJf "$file" ;;
+    *.tar.zst)              tar --zstd -xf "$file" ;;
+    *.tar)                  tar -xf  "$file" ;;
+    *.bz2)                  bunzip2  "$file" ;;
+    *.gz)                   gunzip   "$file" ;;
+    *.xz)                   unxz     "$file" ;;
+    *.zst)                  unzstd   "$file" ;;
+    *.zip|*.jar|*.war|*.xpi|*.whl) unzip -q "$file" ;;
+    *.rar)                  unrar x  "$file" ;;
+    *.7z)                   7z x     "$file" ;;
+    *.Z)                    uncompress "$file" ;;
+    *.dmg)                  hdiutil attach "$file" ;;
+    *) print -u2 "extract: don't know how to handle $file" ;;
+  esac
+done

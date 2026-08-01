@@ -1,0 +1,24 @@
+# up [n|name] — go up n directories, or up to the nearest ancestor called name.
+#   up        -> cd ..
+#   up 3      -> cd ../../..
+#   up src    -> cd to the closest ancestor directory named src
+emulate -L zsh
+
+local arg=${1:-1}
+
+if [[ $arg == <-> ]]; then
+  local path_up=''
+  local -i i
+  for (( i = 0; i < arg; i++ )); do path_up+='../'; done
+  cd -- ${path_up:-..}
+  return
+fi
+
+local dir=$PWD
+while [[ $dir != '/' ]]; do
+  dir=${dir:h}
+  if [[ ${dir:t} == $arg ]]; then cd -- $dir; return; fi
+done
+
+print -u2 "up: no ancestor named '$arg'"
+return 1
