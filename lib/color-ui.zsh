@@ -72,7 +72,15 @@ _omx_style_to_ansi() {
   print -rn -- $out
 }
 
-_omx_swatch() { print -Pn "%K{$1}    %k" }
+# `default` is a legitimate value but paints nothing, which reads as a broken
+# row rather than an intentional one. Label it instead.
+_omx_swatch() {
+  if [[ -z $1 || $1 == default ]]; then
+    print -Pn "%F{${OMX_COLOR[muted]}} ── %f"
+  else
+    print -Pn "%K{$1}    %k"
+  fi
+}
 
 # ------------------------------------------------------------------- listing
 
@@ -80,10 +88,14 @@ _omx_color_list() {
   local role val
   local -i i=1
 
+  # Widths sized for the longest real entries — 'redirection' (11) and
+  # 'fg=default,underline' (20) — so no row shunts the swatch column sideways.
+  local fmt='  %2d  %-12s %-21s '
+
   print -P "\n%B%F{${OMX_COLOR[accent]}}prompt palette%f%b"
   for role in $OMX_COLOR_ROLES; do
     val=${OMX_COLOR[$role]}
-    printf '  %2d  %-10s %-14s ' $i $role $val
+    printf $fmt $i $role $val
     _omx_swatch $val
     print -P "  %F{$val}the quick brown fox%f"
     (( i++ ))
@@ -92,14 +104,14 @@ _omx_color_list() {
   print -P "\n%B%F{${OMX_COLOR[accent]}}syntax highlighting%f%b"
   for role in $OMX_HL_ROLES; do
     val=${OMX_HL_STYLES[$role]}
-    printf '  %2d  %-10s %-14s ' $i $role $val
+    printf $fmt $i $role $val
     _omx_swatch ${${val#*fg=}%%,*}
     printf '  %sthe quick brown fox\e[0m\n' "$(_omx_style_to_ansi $val)"
     (( i++ ))
   done
 
   print -P "\n%B%F{${OMX_COLOR[accent]}}suggestion%f%b"
-  printf '  %2d  %-10s %-14s ' $i suggestion $OMX_SUGGEST_STYLE
+  printf $fmt $i suggestion $OMX_SUGGEST_STYLE
   _omx_swatch ${${OMX_SUGGEST_STYLE#*fg=}%%,*}
   printf '  %sthe quick brown fox\e[0m\n' "$(_omx_style_to_ansi $OMX_SUGGEST_STYLE)"
 }
