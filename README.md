@@ -143,14 +143,30 @@ in-progress rebase / merge / cherry-pick / bisect.
 omx color
 ```
 
-An interactive picker: every role listed with a live swatch and sample text, a
-preview of a real prompt and command line underneath, and the 0–255 grid a
-keystroke away. Pick a number, give it a colour, watch the preview change.
-Changes apply to your live shell immediately; `s` saves them, `q` puts back
-what you started with.
+Arrow keys, live preview. `↑↓` moves between roles, `←→` walks through the
+colours, and a mock prompt and command line at the bottom recolour as you go —
+you see the result instead of guessing a number.
+
+```
+ ❯ path         81    ████   the quick brown fox
+   git          114   ████   the quick brown fox
+
+ preview
+   ~/code/project main ✚2 ⇡1
+   ❯ git commit -m 'a message'  --suggested
+
+ ↑↓ role   ←→ colour   PgUp/PgDn ±16   b bold   u underline
+ p preset   r defaults   enter save   esc cancel
+```
 
 It covers all thirty roles — the twelve prompt colours, the seventeen syntax
-highlighting styles, and the autosuggestion.
+highlighting styles, and the autosuggestion. `b` and `u` toggle bold and
+underline on the highlighting styles. `p` cycles the presets so you can see
+each one applied.
+
+It runs on the alternate screen buffer, so your scrollback is untouched.
+Everything is applied live, which is what makes the preview honest — `enter`
+keeps your changes, `esc` puts back exactly what you started with.
 
 Non-interactive forms, for when you already know what you want:
 

@@ -256,68 +256,247 @@ _omx_color_reset() {
 
 # ----------------------------------------------------------------- the loop
 
+# ------------------------------------------------------------ the arrow-key UI
+#
+# Runs on the alternate screen buffer, so your scrollback is untouched and
+# there is nothing to scroll back through afterwards. Everything is applied to
+# the live variables as you move, which is what makes the preview honest —
+# cancelling restores the snapshot taken on entry.
+
+_omx_tui_enter() { print -n $'\e[?1049h\e[?25l' }   # alt screen, hide cursor
+_omx_tui_leave() { print -n $'\e[?25h\e[?1049l' }   # show cursor, restore screen
+
+# Reads one keypress and names it in $_omx_key. Arrow keys arrive as ESC [ A..D,
+# so a bare ESC has to be told apart from the start of a sequence by a short
+# timeout.
+#
+# The result goes in a global rather than being echoed for $(...) to capture:
+# a command substitution reads the terminal inside a subshell, and any input
+# buffered there is discarded when the subshell exits — which swallowed the
+# first keystroke typed after the picker closed.
+typeset -g _omx_key=''
+_omx_read_key() {
+  local k rest
+  _omx_key=OTHER
+  read -k 1 -s k 2>/dev/null || { _omx_key=QUIT; return }
+  case $k in
+    $'\e')
+      # A real arrow key arrives as three bytes in one terminal write, so the
+      # rest of the sequence is already buffered; a lone esc times out here.
+      if ! read -k 1 -s -t 0.05 rest 2>/dev/null; then _omx_key=CANCEL; return; fi
+      if [[ $rest != '[' && $rest != 'O' ]]; then _omx_key=CANCEL; return; fi
+      read -k 1 -s -t 0.05 k 2>/dev/null
+      case $k in
+        A) _omx_key=UP ;;    B) _omx_key=DOWN ;;
+        C) _omx_key=RIGHT ;; D) _omx_key=LEFT ;;
+        5) read -k 1 -s -t 0.05 rest 2>/dev/null; _omx_key=PGUP ;;
+        6) read -k 1 -s -t 0.05 rest 2>/dev/null; _omx_key=PGDN ;;
+      esac ;;
+    $'\x03')     _omx_key=CANCEL ;;   # ^C, if the tty is not generating SIGINT
+    $'\n'|$'\r') _omx_key=SAVE ;;
+    q|Q)         _omx_key=CANCEL ;;
+    b|B)         _omx_key=BOLD ;;
+    u|U)         _omx_key=UNDER ;;
+    p|P)         _omx_key=PRESET ;;
+    r|R)         _omx_key=RESET ;;
+  esac
+}
+
+# --- reading and writing a role's value, whichever array it lives in ---------
+
+_omx_role_get() {
+  case $1 in
+    palette)   print -r -- ${OMX_COLOR[$2]} ;;
+    highlight) print -r -- ${OMX_HL_STYLES[$2]} ;;
+    suggest)   print -r -- $OMX_SUGGEST_STYLE ;;
+  esac
+}
+
+_omx_role_put() {
+  case $1 in
+    palette)   OMX_COLOR[$2]=$3 ;;
+    highlight) OMX_HL_STYLES[$2]=$3 ;;
+    suggest)   OMX_SUGGEST_STYLE=$3 ;;
+  esac
+}
+
+# Walk the colour number, keeping any attributes attached to it.
+_omx_step_color() {
+  local group=$1 role=$2
+  local -i delta=$3
+  local cur=$(_omx_role_get $group $role) num attrs=''
+  local -a parts
+
+  if [[ $group == palette ]]; then
+    num=$cur
+  else
+    parts=( ${(s:,:)cur} )
+    num=${parts[1]#fg=}
+    (( $#parts > 1 )) && attrs=",${(j:,:)parts[2,-1]}"
+  fi
+
+  # 'default' and colour names have no position in the ramp; start from 0.
+  [[ $num == <-> ]] || num=0
+  num=$(( (num + delta + 256) % 256 ))
+
+  if [[ $group == palette ]]; then
+    _omx_role_put $group $role $num
+  else
+    _omx_role_put $group $role "fg=${num}${attrs}"
+  fi
+}
+
+_omx_toggle_attr() {
+  local group=$1 role=$2 attr=$3
+  [[ $group == palette ]] && return 1     # palette values carry no attributes
+  local cur=$(_omx_role_get $group $role)
+  local -a parts=( ${(s:,:)cur} )
+  if (( ${parts[(Ie)$attr]} )); then
+    parts=( ${parts:#$attr} )
+  else
+    parts+=($attr)
+  fi
+  _omx_role_put $group $role ${(j:,:)parts}
+}
+
+# --- drawing -----------------------------------------------------------------
+
+# Reads the role list from the global $_omx_specs rather than taking it as an
+# argument: "${(@)specs}" would expand to thirty separate arguments and shift
+# every scalar parameter after it.
+_omx_tui_draw() {
+  local -a specs=( "${(@)_omx_specs}" )
+  local -i sel=$1 top=$2 rows=$3 dirty=$4
+  local -i i
+  local group role val swatch
+
+  print -n $'\e[H'        # home, then overwrite; \e[J at the end clears the rest
+
+  print -P " %B%F{${OMX_COLOR[accent]}}Oh My Xsh colours%f%b   %F{${OMX_COLOR[muted]}}${sel}/${#specs}%f"
+  print
+
+  for (( i = top; i < top + rows && i <= $#specs; i++ )); do
+    group=${specs[i]%% *}; role=${specs[i]#* }
+    val=$(_omx_role_get $group $role)
+    swatch=$val
+    [[ $group != palette ]] && swatch=${${val#*fg=}%%,*}
+
+    if (( i == sel )); then
+      print -Pn " %B%F{${OMX_COLOR[accent]}}❯%f%b "
+    else
+      print -n '   '
+    fi
+    printf '%-12s %-21s ' $role $val
+    _omx_swatch $swatch
+    if [[ $group == palette ]]; then
+      print -P "  %F{$val}the quick brown fox%f"
+    else
+      printf '  %sthe quick brown fox\e[0m\n' "$(_omx_style_to_ansi $val)"
+    fi
+  done
+
+  print
+  print -P " %F{${OMX_COLOR[muted]}}preview%f"
+  print -P "   %B%F{${OMX_COLOR[path]}}~/code/project%f%b %F{${OMX_COLOR[git]}}main%f %F{${OMX_COLOR[git_dirty]}}✚2%f %F{${OMX_COLOR[git_ahead]}}⇡1%f  %F{${OMX_COLOR[muted]}}1.4s%f"
+  printf '   %s%s%s ' "$(print -Pn "%F{${OMX_COLOR[ok]}}")" "${OMX_GLYPH[prompt]}" "$(print -Pn '%f')"
+  printf '%sgit%s ' "$(_omx_style_to_ansi ${OMX_HL_STYLES[command]})" $'\e[0m'
+  printf '%scommit%s ' "$(_omx_style_to_ansi ${OMX_HL_STYLES[default]})" $'\e[0m'
+  printf '%s-m%s ' "$(_omx_style_to_ansi ${OMX_HL_STYLES[option]})" $'\e[0m'
+  printf "%s'a message'%s" "$(_omx_style_to_ansi ${OMX_HL_STYLES[quoted]})" $'\e[0m'
+  printf '%s  --suggested%s\n' "$(_omx_style_to_ansi $OMX_SUGGEST_STYLE)" $'\e[0m'
+
+  print
+  print -P " %B↑↓%b role   %B←→%b colour   %BPgUp/PgDn%b ±16   %Bb%b bold   %Bu%b underline"
+  print -P " %Bp%b preset   %Br%b defaults   %Benter%b save   %Besc%b cancel$( (( dirty )) && print -P "      %F{${OMX_COLOR[warn]}}unsaved%f")"
+
+  print -n $'\e[J'        # wipe anything left over from a taller previous frame
+}
+
+# --- the loop ----------------------------------------------------------------
+
 omx_color_ui() {
   emulate -L zsh
-  local input group role dirty=0
-  local -i n
+  setopt local_traps local_options no_notify no_monitor
 
-  # Every change applies live, so "discard" has to actually put the old values
-  # back — not merely decline to save them.
+  # Without a terminal there is nothing to drive; fall back to the listing.
+  if [[ ! -t 0 || ! -t 1 ]]; then
+    _omx_color_list
+    _omx_color_preview
+    print -u2 "\n(not a terminal — use 'omx color <role> <value>' to set colours)"
+    return 1
+  fi
+
+  typeset -ga _omx_specs=()
+  local role
+  for role in $OMX_COLOR_ROLES;  do _omx_specs+=("palette $role"); done
+  for role in $OMX_HL_ROLES;     do _omx_specs+=("highlight $role"); done
+  _omx_specs+=("suggest suggestion")
+  local -a specs=( "${(@)_omx_specs}" )
+
+  # Applied live, so cancelling has to put these back.
   local -A snap_color=( "${(@kv)OMX_COLOR}" )
   local -A snap_hl=( "${(@kv)OMX_HL_STYLES}" )
   local snap_suggest=$OMX_SUGGEST_STYLE
 
-  while true; do
-    _omx_color_list
-    _omx_color_preview
-    print -P "\n  %Bnumber%b role   %Bg%b grid   %Bp%b presets   %Bs%b save   %Br%b reset   %Bq%b quit"
-    (( dirty )) && print -P "  %F{${OMX_COLOR[warn]}}unsaved changes%f"
+  local -i sel=1 top=1 dirty=0 rows
+  local key group cur_role saved=0
 
-    if ! read -r "input?> "; then print; return 0; fi
+  # A trap that ran `return` would return from whatever function happened to be
+  # executing — usually _omx_read_key — leaving the loop running and eating
+  # every subsequent keystroke. Set a flag the loop checks instead.
+  local -i interrupted=0
+  trap 'interrupted=1' INT
+  _omx_tui_enter
 
-    case $input in
-      q|'')
-        if (( dirty )); then
-          local yn
-          read -r "yn?  discard unsaved changes? [y/N] "
-          [[ $yn == [Yy]* ]] || continue
-          OMX_COLOR=( "${(@kv)snap_color}" )
-          OMX_HL_STYLES=( "${(@kv)snap_hl}" )
-          OMX_SUGGEST_STYLE=$snap_suggest
-          print "  reverted"
-        fi
-        return 0 ;;
-      s)
-        _omx_color_save
-        # The saved state is the new baseline for a later discard.
-        snap_color=( "${(@kv)OMX_COLOR}" )
-        snap_hl=( "${(@kv)OMX_HL_STYLES}" )
-        snap_suggest=$OMX_SUGGEST_STYLE
-        dirty=0 ;;
-      r)
-        _omx_color_reset
-        snap_color=( "${(@kv)OMX_COLOR}" )
-        snap_hl=( "${(@kv)OMX_HL_STYLES}" )
-        snap_suggest=$OMX_SUGGEST_STYLE
-        dirty=0 ;;
-      g) _omx_color_grid ;;
-      p)
-        _omx_color_presets
-        read -r "input?  preset name (blank to cancel) > "
-        [[ -n $input ]] && _omx_color_preset $input && dirty=1
-        ;;
-      <->)
-        n=$input
-        local spec=$(_omx_role_at $n)
-        if [[ -z $spec ]]; then
-          print -u2 "  no role numbered $n"
-          continue
-        fi
-        group=${spec%% *}; role=${spec#* }
-        _omx_color_grid
-        _omx_color_set $group $role && dirty=1
-        ;;
-      *) print -u2 "  don't know '$input' — pick a number, or g/p/s/r/q" ;;
-    esac
-  done
+  {
+    while true; do
+      rows=$(( ${LINES:-40} - 14 ))
+      (( rows < 5 )) && rows=5
+      (( rows > $#specs )) && rows=$#specs
+      (( sel < top )) && top=$sel
+      (( sel >= top + rows )) && top=$(( sel - rows + 1 ))
+      (( top < 1 )) && top=1
+
+      _omx_tui_draw $sel $top $rows $dirty
+
+      group=${specs[sel]%% *}; cur_role=${specs[sel]#* }
+      _omx_read_key; key=$_omx_key
+      (( interrupted )) && { key=CANCEL }
+
+      case $key in
+        UP)    (( sel > 1 ))        && (( sel-- )) ;;
+        DOWN)  (( sel < $#specs ))  && (( sel++ )) ;;
+        LEFT)  _omx_step_color $group $cur_role -1;  dirty=1 ;;
+        RIGHT) _omx_step_color $group $cur_role 1;   dirty=1 ;;
+        PGUP)  _omx_step_color $group $cur_role 16;  dirty=1 ;;
+        PGDN)  _omx_step_color $group $cur_role -16; dirty=1 ;;
+        BOLD)  _omx_toggle_attr $group $cur_role bold      && dirty=1 ;;
+        UNDER) _omx_toggle_attr $group $cur_role underline && dirty=1 ;;
+        PRESET)
+          # Cycle presets in place; the preview shows each as you go.
+          local -a names=(default warm cool mono)
+          local -i n=${names[(Ie)${_omx_last_preset:-}]}
+          (( n = n % $#names + 1 ))
+          typeset -g _omx_last_preset=${names[n]}
+          _omx_color_preset $_omx_last_preset >/dev/null
+          dirty=1 ;;
+        RESET)
+          _omx_color_reset >/dev/null
+          dirty=1 ;;
+        SAVE)  saved=1; break ;;
+        CANCEL|QUIT) break ;;
+      esac
+    done
+  } always {
+    _omx_tui_leave
+  }
+
+  if (( saved )); then
+    _omx_color_save
+  elif (( dirty )); then
+    OMX_COLOR=( "${(@kv)snap_color}" )
+    OMX_HL_STYLES=( "${(@kv)snap_hl}" )
+    OMX_SUGGEST_STYLE=$snap_suggest
+    print "colours unchanged"
+  fi
 }
