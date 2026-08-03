@@ -143,51 +143,48 @@ in-progress rebase / merge / cherry-pick / bisect.
 omx color
 ```
 
-Arrow keys, live preview. `↑↓` moves between roles, `←→` walks through the
-colours, and a mock prompt and command line at the bottom recolour as you go —
-you see the result instead of guessing a number.
+Five palettes, each previewed using **your** prompt — whichever theme you have
+selected, in your current directory, with your real git status. Press a number
+to take one. That is the whole interface.
 
 ```
- ❯ path         81    ████   the quick brown fox
-   git          114   ████   the quick brown fox
+  1  default  cyan, green and amber — the original  (current)
+     ~/code/project main ✚2
+     ❯ git commit -m 'a message'  --suggested
 
- preview
-   ~/code/project main ✚2 ⇡1
-   ❯ git commit -m 'a message'  --suggested
+  2  warm  orange, rose and sand
+     ~/code/project main ✚2
+     ❯ git commit -m 'a message'  --suggested
 
- ↑↓ role   ←→ colour   PgUp/PgDn ±16   b bold   u underline
- p preset   r defaults   enter save   esc cancel
+  press 1-5 to use one, anything else to keep what you have
+  > 
 ```
 
-It covers all thirty roles — the twelve prompt colours, the seventeen syntax
-highlighting styles, and the autosuggestion. `b` and `u` toggle bold and
-underline on the highlighting styles. `p` cycles the presets so you can see
-each one applied.
-
-It runs on the alternate screen buffer, so your scrollback is untouched.
-Everything is applied live, which is what makes the preview honest — `enter`
-keeps your changes, `esc` puts back exactly what you started with.
-
-Non-interactive forms, for when you already know what you want:
+`default`, `warm`, `cool`, `mono`, `vivid`. Or skip the menu:
 
 ```sh
-omx color path 141            # one role
-omx color command fg=76,bold  # highlighting takes zle styles
-omx color preset cool         # default | warm | cool | mono
-omx color list                # every role with a swatch
-omx color grid                # the 0-255 grid
-omx color reset               # back to the defaults
+omx color cool     # apply one by name
+omx color list     # show them without the prompt
+omx color reset    # back to default
 ```
 
-Everything is written to `custom/colors.zsh`, which is sourced after the core
-and the plugins, so it always wins. That file is gitignored — your colours stay
-yours. Delete it, or run `omx color reset`, to go back to the defaults.
+Each palette sets the twelve prompt colours, and the seventeen
+syntax-highlighting styles are *derived* from those same hues — so the prompt
+and the command line can never drift out of agreement. Your choice is written
+to `custom/colors.zsh`, which is gitignored and sourced after everything else,
+so it survives new shells without touching the repository.
 
-There are two value types under the hood and the picker keeps them straight:
-`OMX_COLOR` holds bare colours consumed by `%F{…}`, while `OMX_HL_STYLES` and
-`OMX_SUGGEST_STYLE` hold zle style strings like `fg=203,bold`. Themes read the
-palette at render time, which is why a change lands on the very next prompt
-with no reload.
+The previews are real, not mocked: `${(e)PROMPT}` performs exactly the
+expansion `prompt_subst` does, with the candidate palette swapped in and then
+restored.
+
+For finer control than five palettes, edit `custom/colors.zsh` directly —
+anything you set there wins, since it loads last:
+
+```zsh
+OMX_COLOR+=( path 141 git 82 )
+OMX_HL_STYLES+=( quoted 'fg=229,bold' )
+```
 
 There is an automatic fallback to the eight basic colours when
 `$terminfo[colors]` says the terminal cannot do 256, and an ASCII glyph
