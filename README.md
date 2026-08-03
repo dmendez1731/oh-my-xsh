@@ -84,6 +84,7 @@ before it, and deletes the framework. Your history and dirjump database live in
 | `omx list` | Loaded plugins and what each cost to load |
 | `omx themes` | Available themes |
 | `omx theme NAME` | Switch theme for this session |
+| `omx color` | Choose a colour palette |
 | `omx time` | Where startup time went |
 | `omx bench [N]` | Measure real interactive startup |
 | `omx reload` | Exec a fresh shell |
