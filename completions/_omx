@@ -28,7 +28,7 @@ _omx() {
       case $words[1] in
         theme)
           local -a themes
-          themes=( ${OMX_DIR}/themes/*.zsh-theme(N:t:r) )
+          themes=( ${OMX_DIR}/themes/*.zsh-theme(N:t:r) reset )
           _describe -t themes 'theme' themes
           ;;
         color|colour|colors|colours|palette)

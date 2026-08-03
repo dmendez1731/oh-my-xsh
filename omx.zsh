@@ -210,8 +210,31 @@ omx() {
       ;;
 
     theme)
-      [[ -z $1 ]] && { print -u2 "usage: omx theme <name>"; return 1 }
-      omx_theme $1
+      [[ -z $1 ]] && { print -u2 "usage: omx theme <name>|reset"; return 1 }
+
+      local theme_file=$OMX_DIR/custom/theme.zsh
+
+      if [[ $1 == reset ]]; then
+        command rm -f -- $theme_file
+        print "theme reset — new shells will use OMX_THEME from $OMX_DIR/zshrc"
+        return
+      fi
+
+      omx_theme $1 || return 1
+
+      # Remember the choice. It goes in custom/, which is gitignored and sourced
+      # last, so switching themes persists without dirtying the repository —
+      # the OMX_THEME in zshrc is a tracked file and cannot be used for this.
+      [[ -d ${theme_file:h} ]] || command mkdir -p -- ${theme_file:h}
+      {
+        print -r -- '# Written by `omx theme`. Delete this file, or run'
+        print -r -- '# `omx theme reset`, to go back to the OMX_THEME in zshrc.'
+        print -r -- ''
+        printf 'OMX_THEME=%s\n' $1
+        printf 'omx_theme %s\n' $1
+      } > $theme_file.$$ && command mv -f $theme_file.$$ $theme_file
+
+      print -P "%F{${OMX_COLOR[ok]}}saved%f — $1 will be used in new shells too"
       ;;
 
     color|colour|colors|colours|palette)

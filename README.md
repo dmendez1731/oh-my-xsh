@@ -83,7 +83,7 @@ before it, and deletes the framework. Your history and dirjump database live in
 |---|---|
 | `omx list` | Loaded plugins and what each cost to load |
 | `omx themes` | Available themes |
-| `omx theme NAME` | Switch theme for this session |
+| `omx theme NAME` | Switch theme, and remember it |
 | `omx color` | Choose a colour palette |
 | `omx time` | Where startup time went |
 | `omx bench [N]` | Measure real interactive startup |
@@ -129,6 +129,17 @@ omx_lazy kubectl 'source <(kubectl completion zsh)'   # runs on first use
 ## Themes
 
 `omx` (two-line, the default), `minimal`, `classic`.
+
+```sh
+omx themes           # list them, marking the active one
+omx theme classic    # switch, and keep it in new shells
+omx theme reset      # back to the OMX_THEME in zshrc
+```
+
+A switch persists: it is recorded in `custom/theme.zsh`, which is gitignored and
+sourced last. The `OMX_THEME` in `zshrc` is the default for a fresh install, and
+is a tracked file — writing your personal choice there would show up as a
+repository change every time you changed your mind.
 
 The git segment is shared: any theme can call `omx_git_prompt` and get the
 async status for free. `lib/git-info.zsh` runs one
